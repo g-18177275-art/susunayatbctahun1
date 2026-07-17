@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>快乐学华文 - 火车拼句子</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        /* 使用标准中文楷体，贴近教材规范，更利于低幼学生规范识字与学华文 */
+        body {
+            font-family: "KaiTi", "楷体", "STKaiti", "华文楷体", "BiauKai", "Noto Serif CJK SC", serif;
+            background-color: #f0f9ff;
+        }
+
+        /* 太阳缓缓旋转 */
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+            animation: spin-slow 20s linear infinite;
+        }
+
+        /* 云朵缓缓飘动 */
+        @keyframes float-cloud {
+            0% { transform: translateX(-10%); }
+            50% { transform: translateX(10%); }
+            100% { transform: translateX(-10%); }
+        }
+        .animate-float-cloud {
+            animation: float-cloud 15s ease-in-out infinite;
+        }
+
+        /* 车轮自转动画 */
+        @keyframes spin-wheel {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .wheel-spinning {
+            animation: spin-wheel 0.8s linear infinite;
+        }
+        .wheel-spinning-fast {
+            animation: spin-wheel 0.25s linear infinite;
+        }
+
+        /* 完美的火车入场与开走平滑过渡 */
+        .train-container-transition {
+            transition: transform 1.2s cubic-bezier(0.34, 1.56, 0.64, 1); /* 默认带弹性Q弹的过渡 */
+        }
+        .train-state-entering {
+            transform: translateX(-100vw);
+            transition: none !important; /* 瞬间拉回最左侧准备出场 */
+        }
+        .train-state-stationed {
+            transform: translateX(0);
+        }
+        .train-state-departing {
+            transform: translateX(120vw);
+            transition: transform 2.5s cubic-bezier(0.4, 0, 0.7, 0.2) !important; /* 启动慢慢加速开走 */
+        }
+
+        /* 火车答错抖动 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        /* 蒸汽烟雾效果 */
+        @keyframes puff {
+            0% { transform: translateY(0) scale(0.4); opacity: 0; }
+            20% { opacity: 0.8; }
+            100% { transform: translateY(-50px) scale(1.5); opacity: 0; }
+        }
+        .smoke-puff {
+            animation: puff 1s ease-out infinite;
+        }
+
+        /* 拟物卡片质感 */
+        .wood-card {
+            box-shadow: 0 6px 0px #e0cfab, 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .wood-card:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0px #e0cfab, 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="p-2 sm:p-4 select-none">
+
+    <div id="app" class="max-w-6xl mx-auto bg-white rounded-3xl shadow-xl border-4 border-yellow-400 overflow-hidden min-h-[92vh] flex flex-col">
+        
+        <!-- 头部导航栏 (100% 还原截图风格) -->
+        <header class="bg-white border-b-2 border-gray-100 px-6 py-4 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <!-- 萌萌小车标志 -->
+                <div class="text-4xl">🚂</div>
+                <div>
+                    <h1 class="text-3xl font-extrabold text-blue-600 tracking-wider">快乐学华文</h1>
+                    <p class="text-xs text-orange-500 font-bold tracking-widest mt-0.5">华文拼音与字词趣味大本营 (华文直观教学版)</p>
+                </div>
+            </div>
+            
+            <!-- 模式功能菜单 -->
+            <div class="flex items-center flex-wrap gap-2 text-sm sm:text-base font-bold">
+                <button class="px-4 py-2 rounded-full border border-blue-200 text-blue-600 hover:bg-blue-50 transition">
+                    📖 步步高闪卡
+                </button>
+                <button class="px-4 py-2 rounded-full border border-green-200 text-green-600 hover:bg-green-50 transition">
+                    👂 听音选生词
+                </button>
+                <button class="px-4 py-2 rounded-full border border-purple-200 text-purple-600 hover:bg-purple-50 transition">
+                    🔍 汉字百宝箱
+                </button>
+                <button class="px-5 py-2 rounded-full bg-blue-600 text-white shadow-md ring-4 ring-blue-300 transition flex items-center gap-1">
+                    🚂 火车拼句子
+                </button>
+            </div>
+        </header>
+
+        <!-- 主体控制面板 & 游戏切换区 -->
+        <main class="flex-grow flex flex-col p-4 sm:p-6 bg-amber-50/20 relative">
+            
+            <!-- 顶部配置中心切换按钮 -->
+            <div class="mb-4 flex justify-between items-center bg-yellow-100 p-3 rounded-2xl border border-yellow-300">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">⚙️</span>
+                    <span class="font-bold text-yellow-800 text-sm sm:text-base">游戏出题总站：可以自由切换“教师手动出题”或“AI 魔法生成”哦！</span>
+                </div>
+                <button @click="showSetup = !showSetup" class="px-4 py-1.5 bg-yellow-500 hover:bg-yellow-600 text-white rounded-xl font-bold transition shadow text-xs sm:text-sm">
+                    {{ showSetup ? '🙈 收起出题面板' : '🛠️ 展开出题面板' }}
+                </button>
+            </div>
+
+            <!-- 出题设置区域 (可隐藏) -->
+            <transition name="slide">
+                <div v-if="showSetup" class="mb-6 grid grid-cols-1 md:grid-cols-2 gap-6 bg-white p-5 rounded-2xl border-2 border-yellow-300 shadow-md">
+                    
+                    <!-- 第一部分：教师手动出题 -->
+                    <div class="p-4 bg-orange-50 rounded-xl border border-orange-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="text-xl">✍️</span>
+                                <h3 class="font-bold text-orange-800 text-lg">第一部分：教师自主出题</h3>
+                            </div>
+                            <p class="text-xs text-orange-600 mb-3">支持手动划分卡片！请用斜杠“/”切分词语。每行一句，如：</p>
+                            <div class="bg-white p-2 rounded border border-orange-100 text-xs text-gray-500 mb-3 font-mono">
+                                我/喜欢/吃甜甜的/西瓜。<br>
+                                爸爸/开车/带我们/去动物园。
+                            </div>
+                            <textarea v-model="teacherInput" rows="4" class="w-full p-3 border border-orange-300 rounded-lg text-sm focus:ring-2 focus:ring-orange-400 focus:outline-none" placeholder="在此输入你的练习句，用 / 切分词语..."></textarea>
+                        </div>
+                        <button @click="loadTeacherSentences" class="w-full mt-3 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-lg shadow transition text-sm">
+                            📝 载入自定义词卡
+                        </button>
+                    </div>
+
+                    <!-- 第二部分：AI 魔法出题 -->
+                    <div class="p-4 bg-purple-50 rounded-xl border border-purple-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="text-xl">🤖</span>
+                                <h3 class="font-bold text-purple-800 text-lg">第二部分：AI 魔法一键出题</h3>
+                            </div>
+                            <p class="text-xs text-purple-600 mb-3">设定学生对象与喜好，AI 魔法师立刻为你定制精美游戏关卡！</p>
+                            
+                            <div class="space-y-3">
+                                <!-- 设定对象 -->
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-purple-700 w-16">学段对象:</span>
+                                    <div class="flex gap-2 flex-grow">
+                                        <button @click="aiConfig.grade = 'preschool'" :class="aiConfig.grade === 'preschool' ? 'bg-purple-600 text-white' : 'bg-white text-purple-800 border border-purple-200'" class="flex-1 py-1 rounded text-xs font-bold transition">
+                                            👶 幼儿园/一年级
+                                        </button>
+                                        <button @click="aiConfig.grade = 'primary'" :class="aiConfig.grade === 'primary' ? 'bg-purple-600 text-white' : 'bg-white text-purple-800 border border-purple-200'" class="flex-1 py-1 rounded text-xs font-bold transition">
+                                            👦 二/三年级
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- 选定主题 -->
+                                <div class="flex items-start gap-2">
+                                    <span class="text-xs font-bold text-purple-700 w-16 mt-1">趣味主题:</span>
+                                    <div class="grid grid-cols-2 gap-2 flex-grow">
+                                        <button v-for="t in themes" :key="t.id" @click="aiConfig.theme = t.id" :class="aiConfig.theme === t.id ? 'bg-purple-600 text-white' : 'bg-white text-purple-800 border border-purple-200'" class="py-1 rounded text-xs font-bold transition">
+                                            {{ t.icon }} {{ t.name }}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- 数量设定 -->
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-purple-700 w-16">出题数量:</span>
+                                    <input type="range" min="3" max="10" v-model.number="aiConfig.count" class="flex-grow accent-purple-600">
+                                    <span class="text-xs font-bold text-purple-900 bg-white px-2 py-1 rounded border border-purple-200 w-8 text-center">{{ aiConfig.count }}题</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <button @click="generateAISentences" class="w-full mt-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-lg shadow transition flex items-center justify-center gap-2 text-sm">
+                            <span>✨ AI 启动魔法生成</span>
+                        </button>
+                    </div>
+
+                </div>
+            </transition>
+
+            <!-- 游戏主画面 -->
+            <div class="flex-grow flex flex-col justify-between">
+                
+                <!-- 顶部小黑板：玩法说明 -->
+                <div class="text-center mb-4">
+                    <div class="inline-block bg-[#fffbeb] border-2 border-amber-300 rounded-full px-6 py-2 shadow-sm text-sm sm:text-base text-amber-900 font-bold">
+                        🚂 词语排火车：依次点击下方字卡，帮词语排序。排对后火车就能开走哦！
+                    </div>
+                </div>
+
+                <!-- 铁轨大舞台 -->
+                <div class="relative bg-gradient-to-b from-[#e0f4ff] to-[#f4faff] border-2 border-amber-200 rounded-3xl p-6 shadow-inner min-h-[280px] flex flex-col justify-between overflow-hidden">
+                    
+                    <!-- 装饰背景元素：小太阳、白云、小山 -->
+                    <div class="absolute top-4 left-6 w-12 h-12 bg-yellow-400 rounded-full flex items-center justify-center shadow-lg animate-spin-slow">
+                        <div class="w-10 h-10 bg-yellow-500 rounded-full border-2 border-dashed border-white"></div>
+                    </div>
+                    
+                    <!-- 缓缓飘动的白云 -->
+                    <div class="absolute top-6 right-12 opacity-60 animate-float-cloud">
+                        <svg width="80" height="40" viewBox="0 0 100 50" fill="white">
+                            <path d="M 10,40 A 20,20 0 0,1 40,20 A 25,25 0 0,1 80,25 A 15,15 0 0,1 90,40 Z" />
+                        </svg>
+                    </div>
+
+                    <!-- 关卡/分数看板 -->
+                    <div class="absolute top-4 right-4 bg-white/80 backdrop-blur-sm border border-blue-200 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold text-blue-800 flex items-center gap-2 shadow-sm">
+                        <span>第 {{ currentIndex + 1 }} / {{ activeList.length }} 辆车</span>
+                        <span class="w-1.5 h-1.5 bg-blue-500 rounded-full"></span>
+                        <span class="text-emerald-600">得分: {{ score }} 分</span>
+                    </div>
+
+                    <!-- 火车运行轨道大窗口 -->
+                    <div class="flex-grow flex items-center relative overflow-hidden my-6">
+                        
+                        <!-- 火车队伍容器 (引入全新的进入、停靠、开走状态控制) -->
+                        <div :class="[
+                                  'flex items-end train-container-transition', 
+                                  { 
+                                      'train-state-entering': trainState === 'entering',
+                                      'train-state-stationed': trainState === 'stationed',
+                                      'train-state-departing': trainState === 'departing',
+                                      'animate-shake': isShaking 
+                                  }
+                             ]" 
+                             class="absolute left-4 z-10">
+                            
+                            <!-- 华文号火车头 (SVG 矢量打造，支持车轮动态滚动) -->
+                            <div class="relative flex flex-col items-center mr-0.5">
+                                <!-- 烟囱冒出可爱的彩色蒸汽泡泡 -->
+                                <div v-if="trainState === 'departing'" class="absolute -top-10 left-12 flex flex-col gap-1 items-center">
+                                    <span class="smoke-puff inline-block w-4 h-4 bg-pink-300 rounded-full opacity-0"></span>
+                                    <span class="smoke-puff inline-block w-6 h-6 bg-yellow-300 rounded-full opacity-0 [animation-delay:0.2s]"></span>
+                                    <span class="smoke-puff inline-block w-8 h-8 bg-blue-300 rounded-full opacity-0 [animation-delay:0.4s]"></span>
+                                </div>
+                                <div class="absolute -top-4 left-10 flex flex-col gap-1 items-center" v-else>
+                                    <span class="smoke-puff inline-block w-3 h-3 bg-gray-300 rounded-full opacity-0"></span>
+                                </div>
+
+                                <!-- 火车头主体 -->
+                                <svg width="110" height="95" viewBox="0 0 110 95">
+                                    <!-- 烟囱 -->
+                                    <rect x="42" y="10" width="14" height="18" fill="#475569" rx="2" />
+                                    <ellipse cx="49" cy="10" rx="9" ry="3" fill="#ef4444" />
+                                    <!-- 红色车身车头 -->
+                                    <path d="M 5,80 L 5,45 Q 5,30 20,30 L 60,30 L 60,80 Z" fill="#ef4444" />
+                                    <!-- 驾驶室黄色窗户 -->
+                                    <rect x="15" y="38" width="16" height="20" fill="#fef08a" rx="3" />
+                                    <!-- 司机小熊 -->
+                                    <circle cx="23" cy="46" r="6" fill="#b45309" />
+                                    <circle cx="20" cy="42" r="2" fill="#78350f" />
+                                    <circle cx="26" cy="42" r="2" fill="#78350f" />
+                                    <!-- 华文号金色牌匾 -->
+                                    <rect x="35" y="45" width="22" height="12" fill="#facc15" rx="2" />
+                                    <text x="46" y="54" font-size="7" font-weight="bold" fill="#7c2d12" text-anchor="middle">华文号</text>
+                                    <!-- 车头排障器 -->
+                                    <polygon points="60,65 72,75 60,80" fill="#475569" />
+                                    <!-- 底盘 -->
+                                    <rect x="2" y="75" width="65" height="7" fill="#1e293b" rx="2" />
+                                    <!-- 两个大轮子（支持轮轴旋转动效，增强行驶代入感） -->
+                                    <g :style="{ transformOrigin: '20px 80px' }" :class="{'wheel-spinning': trainState === 'entering', 'wheel-spinning-fast': trainState === 'departing'}">
+                                        <circle cx="20" cy="80" r="11" fill="#334155" stroke="white" stroke-width="2" />
+                                        <line x1="20" y1="69" x2="20" y2="91" stroke="white" stroke-width="2" />
+                                        <line x1="9" y1="80" x2="31" y2="80" stroke="white" stroke-width="2" />
+                                        <circle cx="20" cy="80" r="5" fill="#e2e8f0" />
+                                    </g>
+                                    <g :style="{ transformOrigin: '48px 80px' }" :class="{'wheel-spinning': trainState === 'entering', 'wheel-spinning-fast': trainState === 'departing'}">
+                                        <circle cx="48" cy="80" r="11" fill="#334155" stroke="white" stroke-width="2" />
+                                        <line x1="48" y1="69" x2="48" y2="91" stroke="white" stroke-width="2" />
+                                        <line x1="37" y1="80" x2="59" y2="80" stroke="white" stroke-width="2" />
+                                        <circle cx="48" cy="80" r="5" fill="#e2e8f0" />
+                                    </g>
+                                </svg>
+                            </div>
+
+                            <!-- 车厢区：对应每个切分词语 -->
+                            <div class="flex items-center">
+                                <div v-for="(slot, idx) in currentSlots" :key="idx" class="flex items-center">
+                                    <!-- 挂钩连接线 -->
+                                    <div class="w-4 h-1.5 bg-gray-400 z-0"></div>
+                                    
+                                    <!-- 词语车厢 -->
+                                    <div class="relative flex flex-col items-center">
+                                        <!-- 空白虚线车厢 -->
+                                        <div v-if="!slot" class="w-24 h-16 border-2 border-dashed border-gray-400 bg-white/60 rounded-xl flex items-center justify-center text-xs font-bold text-gray-400">
+                                            车厢 {{ idx + 1 }}
+                                        </div>
+                                        
+                                        <!-- 装载卡片后的精美小车厢 -->
+                                        <div v-else class="w-24 h-16 bg-blue-500 text-white rounded-xl flex items-center justify-center text-base font-bold shadow-md relative border-b-4 border-blue-700 animate-[bounce_0.2s_ease-out]">
+                                            <span class="text-center px-1 break-all text-sm leading-tight">{{ slot }}</span>
+                                            
+                                            <!-- 车厢小轮子：行驶中同样伴随滚动旋转 -->
+                                            <div :style="{ transformOrigin: '50% 50%' }" :class="['absolute -bottom-2 left-3 w-4 h-4 bg-gray-700 rounded-full border-2 border-white flex items-center justify-center', {'wheel-spinning': trainState === 'entering', 'wheel-spinning-fast': trainState === 'departing'}]">
+                                                <div class="w-full h-0.5 bg-white"></div>
+                                            </div>
+                                            <div :style="{ transformOrigin: '50% 50%' }" :class="['absolute -bottom-2 right-3 w-4 h-4 bg-gray-700 rounded-full border-2 border-white flex items-center justify-center', {'wheel-spinning': trainState === 'entering', 'wheel-spinning-fast': trainState === 'departing'}]">
+                                                <div class="w-full h-0.5 bg-white"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- 贯穿背景的深色铁轨 (还原截图布局) -->
+                        <div class="absolute bottom-0 left-0 right-0 h-4 bg-slate-700 rounded-full flex justify-between px-4">
+                            <span v-for="n in 12" class="w-3 h-6 bg-amber-800 -translate-y-1 rounded border-r border-amber-950"></span>
+                        </div>
+                    </div>
+
+                    <!-- 车卡状态指导语 -->
+                    <div class="text-center mt-2">
+                        <span class="bg-[#fef08a] border border-yellow-300 text-yellow-900 px-4 py-1 rounded-full text-xs sm:text-sm font-bold flex items-center justify-center gap-1 mx-auto max-w-sm shadow-sm">
+                            🎉 请点击下方的生词卡片完成拼句！🚂
+                        </span>
+                    </div>
+
+                </div>
+
+                <!-- 生词卡片区 -->
+                <div class="my-6">
+                    <p class="text-sm font-bold text-amber-900 mb-3 flex items-center gap-1.5 justify-center sm:justify-start">
+                        <span>👇 点击词语装车（依照正常顺序点击）：</span>
+                    </p>
+                    
+                    <!-- 乱序词卡容器 -->
+                    <div class="flex flex-wrap gap-4 justify-center py-2">
+                        <button v-for="(card, index) in scrambledCards" :key="index" 
+                                @click="selectCard(card, index)" 
+                                :disabled="card.used"
+                                :class="[
+                                    'wood-card px-8 py-4 text-2xl font-bold rounded-2xl transition duration-150 ease-in-out',
+                                    card.used 
+                                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed border-gray-300 opacity-40 shadow-none transform-none' 
+                                    : 'bg-[#fef3c7] hover:bg-[#fde68a] text-[#7c2d12] border-2 border-[#fcd34d]'
+                                ]">
+                            {{ card.word }}
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 底部操作与换车控制按钮 -->
+                <div class="border-t border-dashed border-gray-200 pt-4 flex justify-between items-center flex-wrap gap-4">
+                    
+                    <!-- 重新排列按钮 -->
+                    <button @click="resetCurrent" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition border border-slate-300 shadow-sm flex items-center gap-2 text-sm">
+                        🔄 重新排列当前句
+                    </button>
+                    
+                    <!-- 主动通关与下一关控制 -->
+                    <button @click="nextTrain" class="px-6 py-3 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-extrabold rounded-xl shadow-lg transition transform hover:scale-105 flex items-center gap-2 text-sm sm:text-base">
+                        <span>换下一辆车 ➡️</span>
+                    </button>
+                </div>
+
+            </div>
+
+        </main>
+        
+        <!-- 弹窗：过关成功大礼包 -->
+        <div v-if="showSuccessOverlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl border-4 border-yellow-400 p-8 max-w-sm w-full text-center shadow-2xl relative animate-[bounce_0.5s_ease-out]">
+                <!-- 彩纸纸屑装饰 -->
+                <div class="absolute -top-12 left-1/2 transform -translate-x-1/2 text-6xl">🏆</div>
+                <h2 class="text-3xl font-extrabold text-amber-600 mt-4 mb-2">太棒了！超级司机</h2>
+                <p class="text-gray-600 text-sm mb-6 font-bold">所有的火车都成功开往下一站啦！你把每一句话都排得非常完美！</p>
+                
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-6">
+                    <p class="text-xs text-amber-800 font-bold">本次游戏成就</p>
+                    <p class="text-3xl font-extrabold text-blue-600 mt-1">🎉 {{ score }} 分</p>
+                </div>
+
+                <div class="flex gap-3">
+                    <button @click="restartGame" class="flex-1 py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl shadow transition">
+                        🔄 再玩一次
+                    </button>
+                    <button @click="showSuccessOverlay = false; showSetup = true" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow transition">
+                        ⚙️ 去出新题
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const { createApp, ref, reactive, computed, onMounted, watch } = Vue;
+
+        createApp({
+            setup() {
+                // 音频上下文（用于实时合成音效，无需额外音频文件）
+                let audioCtx = null;
+                const initAudio = () => {
+                    if (!audioCtx) {
+                        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    }
+                };
+
+                // 播放游戏交互音效
+                const playSound = (type) => {
+                    try {
+                        initAudio();
+                        if (!audioCtx) return;
+
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+
+                        const now = audioCtx.currentTime;
+
+                        if (type === 'click') {
+                            // 清脆的卡片点击“啵”音
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(300, now);
+                            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.08);
+                            gain.gain.setValueAtTime(0.15, now);
+                            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                            osc.start(now);
+                            osc.stop(now + 0.08);
+                        } else if (type === 'correct') {
+                            // 火车气笛鸣叫 "呜——呜——"
+                            const playWhistle = (timeOffset, duration) => {
+                                const osc1 = audioCtx.createOscillator();
+                                const osc2 = audioCtx.createOscillator();
+                                const g = audioCtx.createGain();
+
+                                osc1.type = 'sawtooth';
+                                osc2.type = 'square';
+                                
+                                // 双振荡器产生浑厚复古汽笛和声
+                                osc1.frequency.setValueAtTime(650, now + timeOffset);
+                                osc2.frequency.setValueAtTime(656, now + timeOffset);
+                                
+                                g.gain.setValueAtTime(0, now + timeOffset);
+                                g.gain.linearRampToValueAtTime(0.1, now + timeOffset + 0.05);
+                                g.gain.linearRampToValueAtTime(0.1, now + timeOffset + duration - 0.05);
+                                g.gain.linearRampToValueAtTime(0, now + timeOffset + duration);
+
+                                osc1.connect(g);
+                                osc2.connect(g);
+                                g.connect(audioCtx.destination);
+
+                                osc1.start(now + timeOffset);
+                                osc1.stop(now + timeOffset + duration);
+                                osc2.start(now + timeOffset);
+                                osc2.stop(now + timeOffset + duration);
+                            };
+
+                            playWhistle(0, 0.4);
+                            playWhistle(0.5, 0.6);
+                        } else if (type === 'wrong') {
+                            // 失败向下微震音
+                            osc.type = 'triangle';
+                            osc.frequency.setValueAtTime(220, now);
+                            osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+                            gain.gain.setValueAtTime(0.2, now);
+                            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                            osc.start(now);
+                            osc.stop(now + 0.3);
+                        }
+                    } catch (e) {
+                        console.log('Audio playing issue:', e);
+                    }
+                };
+
+                // 本地AI出题库模板
+                const aiPresetSentences = {
+                    preschool: {
+                        animals: [
+                            "小猫/在树上/睡觉。",
+                            "大熊猫/喜欢/吃竹子。",
+                            "小狗/正在/啃骨头。",
+                            "小鸟/在树枝上/唱歌。",
+                            "青蛙/在荷叶上/唱歌。"
+                        ],
+                        space: [
+                            "弯弯的/月亮/像小船。",
+                            "天上的/星星/会眨眼。",
+                            "金黄的/太阳/出来了。",
+                            "红色的/火星/真好看。"
+                        ],
+                        school: [
+                            "我们/高高兴兴/去上学。",
+                            "老师/夸我/是个/好孩子。",
+                            "我喜欢/美丽的/学校。"
+                        ],
+                        fairy: [
+                            "白雪公主/真/漂亮。",
+                            "小红帽/提着/小篮子。",
+                            "大灰狼/躲在/大树后。"
+                        ]
+                    },
+                    primary: {
+                        animals: [
+                            "机灵的/小猴子/在树林里/采野果。",
+                            "威风的/狮子/正在/领地里/散步。",
+                            "小燕子/春天/会/飞回温暖的/北方。"
+                        ],
+                        space: [
+                            "勇敢的/宇航员/乘着飞船/探索/神秘的宇宙。",
+                            "亮晶晶的/流星/飞快地/划过了/深蓝的夜空。",
+                            "我们/未来的/家园/可能会在/火星上。"
+                        ],
+                        school: [
+                            "下课了/操场上/顿时/变得/热闹起来。",
+                            "同学们/在宽敞的/教室里/专心地/听课。",
+                            "学校的/趣味运动会/真是/太精彩了。"
+                        ],
+                        fairy: [
+                            "善良的/仙女/用仙女棒/变出了一辆/南瓜马车。",
+                            "勇敢的/小骑士/终于/打败了/喷火大怪龙。",
+                            "小王子的/星球上/有一朵/骄傲的/红玫瑰。"
+                        ]
+                    }
+                };
+
+                // 主题定义
+                const themes = [
+                    { id: 'animals', name: '动物王国', icon: '🐶' },
+                    { id: 'space', name: '太空漫游', icon: '🚀' },
+                    { id: 'school', name: '校园生活', icon: '🏫' },
+                    { id: 'fairy', name: '童话世界', icon: '👑' }
+                ];
+
+                // 出题控制器
+                const showSetup = ref(true);
+                const teacherInput = ref("小金鱼/在水里/快乐地/游来游去。\n小白兔/最喜欢/吃/甜甜的胡萝卜。");
+                
+                const aiConfig = reactive({
+                    grade: 'preschool',
+                    theme: 'animals',
+                    count: 3
+                });
+
+                // 当前激活题目列表
+                const activeList = ref([
+                    "三个/大人。",
+                    "小白兔/在草地上/吃青草。"
+                ]);
+                const currentIndex = ref(0);
+                const score = ref(0);
+
+                // 游戏运行态数据
+                const trainState = ref('stationed'); // 可选值：'entering' (驶入中), 'stationed' (停靠中), 'departing' (答对驶离中)
+                const currentSlots = ref([]);
+                const scrambledCards = ref([]);
+                const isShaking = ref(false);   // 控制车厢是否因排错抖动
+                const showSuccessOverlay = ref(false);
+
+                // 当前正在拼句的答案解析 (增加无斜杠时的安全防呆退回机制)
+                const originalWords = computed(() => {
+                    if (!activeList.value[currentIndex.value]) return [];
+                    const text = activeList.value[currentIndex.value];
+                    if (text.includes('/')) {
+                        return text.split('/').filter(w => w.trim());
+                    }
+                    // 老师若忘记加斜杠分隔，自动分割成单字作为生词卡
+                    return text.split('').filter(w => w.trim());
+                });
+
+                // 打乱算法
+                const shuffleArray = (array) => {
+                    const arr = [...array];
+                    for (let i = arr.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [arr[i], arr[j]] = [arr[j], arr[i]];
+                    }
+                    return arr;
+                };
+
+                // 初始化单关句子游戏
+                const initLevel = () => {
+                    if (currentIndex.value >= activeList.value.length) {
+                        showSuccessOverlay.value = true;
+                        return;
+                    }
+
+                    // 1. 重置为最左侧入场前状态
+                    trainState.value = 'entering';
+
+                    // 2. 毫秒级延时触发平滑滑入车站的Q弹动效
+                    setTimeout(() => {
+                        trainState.value = 'stationed';
+                    }, 50);
+
+                    const words = originalWords.value;
+                    
+                    // 初始化对应的空车厢插槽
+                    currentSlots.value = Array(words.length).fill(null);
+                    
+                    // 乱序生成学生卡片
+                    const scrambled = shuffleArray(words).map(w => ({
+                        word: w,
+                        used: false
+                    }));
+
+                    // 边缘检测，避免洗牌后正好跟原序一致
+                    let matchesAll = true;
+                    if (words.length > 1) {
+                        for (let i = 0; i < words.length; i++) {
+                            if (scrambled[i].word !== words[i]) {
+                                matchesAll = false;
+                                break;
+                            }
+                        }
+                    } else {
+                        matchesAll = false;
+                    }
+
+                    // 如果洗牌正好一样，直接倒序处理
+                    if (matchesAll) {
+                        scrambled.reverse();
+                    }
+
+                    scrambledCards.value = scrambled;
+                };
+
+                // 点击选中卡片
+                const selectCard = (card, index) => {
+                    playSound('click');
+                    
+                    // 寻找到最前面闲置的车厢
+                    const emptyIdx = currentSlots.value.findIndex(s => s === null);
+                    if (emptyIdx !== -1) {
+                        currentSlots.value[emptyIdx] = card.word;
+                        card.used = true;
+                    }
+
+                    // 检查车厢是否全部排满
+                    const isFull = currentSlots.value.every(s => s !== null);
+                    if (isFull) {
+                        checkSentence();
+                    }
+                };
+
+                // 全面验证当前车厢排法
+                const isCorrect = computed(() => {
+                    if (currentSlots.value.some(s => s === null)) return false;
+                    return JSON.stringify(currentSlots.value) === JSON.stringify(originalWords.value);
+                });
+
+                // 校验句子排列 (答对后鸣笛并平滑加速把火车开走)
+                const checkSentence = () => {
+                    if (isCorrect.value) {
+                        // 恭喜通关！
+                        score.value += 10;
+                        playSound('correct');
+                        
+                        // 延迟 0.6 秒后开启“答对开走”状态，车轮飞速旋转并向右疾驰
+                        setTimeout(() => {
+                            trainState.value = 'departing';
+                            
+                            // 等待驶出屏幕动画播放完毕 (2.5秒)，切换到下一个关卡
+                            setTimeout(() => {
+                                nextTrain();
+                            }, 2500);
+                        }, 600);
+
+                    } else {
+                        // 排错处理
+                        playSound('wrong');
+                        isShaking.value = true;
+                        
+                        // 卡片重置震动反馈
+                        setTimeout(() => {
+                            isShaking.value = false;
+                            // 错误词牌退回
+                            resetCurrent();
+                        }, 600);
+                    }
+                };
+
+                // 清空并重新排列
+                const resetCurrent = () => {
+                    const words = originalWords.value;
+                    currentSlots.value = Array(words.length).fill(null);
+                    scrambledCards.value.forEach(c => c.used = false);
+                };
+
+                // 切换到下一辆车
+                const nextTrain = () => {
+                    currentIndex.value++;
+                    if (currentIndex.value >= activeList.value.length) {
+                        showSuccessOverlay.value = true;
+                    } else {
+                        initLevel();
+                    }
+                };
+
+                // 教师出题确定
+                const loadTeacherSentences = () => {
+                    const lines = teacherInput.value.split('\n')
+                        .map(line => line.trim())
+                        .filter(line => line.length > 0);
+
+                    if (lines.length === 0) {
+                        alert("⚠️ 请至少输入一句话哦！");
+                        return;
+                    }
+
+                    // 加载到游戏中
+                    activeList.value = lines;
+                    currentIndex.value = 0;
+                    score.value = 0;
+                    showSetup.value = false;
+                    initLevel();
+                };
+
+                // AI一键魔法出题
+                const generateAISentences = () => {
+                    const pool = aiPresetSentences[aiConfig.grade][aiConfig.theme];
+                    
+                    // 随机打乱抽取相应题数
+                    const shuffledPool = shuffleArray(pool);
+                    const selected = shuffledPool.slice(0, Math.min(aiConfig.count, shuffledPool.length));
+
+                    activeList.value = selected;
+                    currentIndex.value = 0;
+                    score.value = 0;
+                    showSetup.value = false;
+                    initLevel();
+                };
+
+                // 重玩此套题目
+                const restartGame = () => {
+                    showSuccessOverlay.value = false;
+                    currentIndex.value = 0;
+                    score.value = 0;
+                    initLevel();
+                };
+
+                // 初次运行挂载
+                onMounted(() => {
+                    initLevel();
+                });
+
+                return {
+                    showSetup,
+                    teacherInput,
+                    aiConfig,
+                    themes,
+                    activeList,
+                    currentIndex,
+                    score,
+                    trainState,
+                    currentSlots,
+                    scrambledCards,
+                    isShaking,
+                    isCorrect,
+                    showSuccessOverlay,
+                    
+                    selectCard,
+                    resetCurrent,
+                    nextTrain,
+                    loadTeacherSentences,
+                    generateAISentences,
+                    restartGame
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
